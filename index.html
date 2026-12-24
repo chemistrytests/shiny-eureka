@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Химическая ёлка: осадки</title>
+  <style>
+    :root {
+      --blue: #2F80ED;
+      --yellow: #F2C94C;
+      --brown: #8B4513;
+      --ink: #111;
+      --muted: #555;
+      --bg: #f7f9fc;
+      --card: #ffffff;
+      --ok: #1e7e34;
+      --err: #c0392b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+    }
+
+    header p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.8fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .tree-panel,
+    .controls {
+      background: var(--card);
+      border: 1px solid #dfe5ee;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(20, 40, 80, 0.06);
+    }
+
+    .tree-panel {
+      position: relative;
+      padding: 10px;
+    }
+
+    #tree {
+      width: 100%;
+      height: auto;
+      max-height: 78vh;
+      display: block;
+    }
+
+    .controls {
+      padding: 16px;
+    }
+
+    .controls h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .palette {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .color-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 2px solid #d9e0ea;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 16px;
+      cursor: pointer;
+      transition: border-color .15s, transform .1s, background .15s;
+    }
+
+    .color-btn:hover {
+      border-color: #9fb2cc;
+      transform: translateY(-1px);
+    }
+
+    .color-btn.active {
+      border-color: #111;
+      background: #f1f5fb;
+      box-shadow: inset 0 0 0 1px #111;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #111;
+      flex: 0 0 auto;
+    }
+
+    .swatch.blue { background: var(--blue); }
+    .swatch.yellow { background: var(--yellow); }
+    .swatch.brown { background: var(--brown); }
+
+    .status {
+      margin-bottom: 10px;
+      font-size: 15px;
+    }
+
+    .status div {
+      background: #f4f7fb;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .message {
+      min-height: 48px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f4f7fb;
+      color: var(--muted);
+      line-height: 1.35;
+      margin-bottom: 12px;
+    }
+
+    .message.success { background: #e9f7ee; color: var(--ok); }
+    .message.error { background: #fdecea; color: var(--err); }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .actions button {
+      flex: 1 1 120px;
+      padding: 10px 12px;
+      border: 2px solid #d9e0ea;
+      border-radius: 10px;
+      background: #fff;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .actions button:hover {
+      border-color: #9fb2cc;
+    }
+
+    .actions button.primary {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .actions button.primary:hover {
+      filter: brightness(0.95);
+    }
+
+    /* SVG */
+    .ball-group {
+      cursor: pointer;
+    }
+
+    .ball-group .ball {
+      transition: fill .25s ease;
+    }
+
+    .ball-group:focus .ball {
+      stroke: #2F80ED;
+      stroke-width: 6;
+    }
+
+    .formula {
+      font-family: Arial, "Segoe UI", sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      fill: #000;
+      stroke: none;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Большая цифра 3 — красная */
+    .result-digit {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: min(42vw, 280px);
+      font-weight: 900;
+      color: #E53935;
+      text-shadow: 0 6px 0 #fff, 0 0 30px rgba(0,0,0,.18);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .result-digit.show {
+      display: flex;
+    }
+
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+      #tree { max-height: 65vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Химическая ёлка</h1>
+      <p>
+        Выбери цвет и закрась шарики. Для шариков с одним и тем же веществом
+        используется один и тот же цвет. Когда все шарики будут закрашены,
+        нажми «Готово».
+      </p>
+    </header>
+
+    <main>
+      <section class="tree-panel" aria-label="Ёлка с шарами">
+        <div id="resultDigit" class="result-digit" aria-live="polite"></div>
+
+        <svg id="tree" viewBox="0 0 600 785" xmlns="http://www.w3.org/2000/svg">
+          <rect width="600" height="785" fill="#ffffff"/>
+
+          <g fill="#ffffff" stroke="#000000" stroke-width="5"
+             stroke-linecap="round" stroke-linejoin="round">
+
+            <!-- Ствол (коричневый) -->
+            <rect x="268" y="650" width="64" height="52"
+                  fill="#8B4513" stroke="#000000" stroke-width="5"
+                  stroke-linejoin="round"/>
+
+            <!-- Силуэт ёлки (зелёный) -->
+            <path fill="#2E8B57" d="
+              M 260 92
+              C 215 115, 175 150, 172 172
+              C 170 186, 190 188, 212 190
+              C 185 220, 135 275, 112 318
+              C 102 336, 128 342, 162 345
+              C 125 375, 75 425, 56 475
+              C 48 496, 72 504, 108 504
+              C 75 528, 35 570, 33 608
+              C 32 628, 62 625, 82 620
+              C 92 618, 96 628, 102 645
+              C 115 668, 165 672, 225 668
+              C 245 667, 262 662, 272 652
+              Q 300 632, 328 652
+              C 340 662, 365 668, 405 670
+              C 465 672, 510 665, 518 642
+              C 522 625, 530 618, 548 622
+              C 570 626, 588 615, 584 592
+              C 578 562, 535 528, 498 508
+              C 515 504, 548 502, 552 480
+              C 556 462, 530 430, 492 395
+              C 475 378, 455 362, 445 352
+              C 468 348, 495 346, 498 326
+              C 501 308, 465 275, 422 235
+              C 405 218, 388 205, 378 198
+              C 398 194, 416 188, 417 172
+              C 418 152, 378 118, 335 92
+              Z"/>
+
+            <!-- Звезда (красная) -->
+            <polygon fill="#E53935" points="
+              298,14
+              316,48
+              356,46
+              334,76
+              345,105
+              298,86
+              252,105
+              264,76
+              240,48
+              280,48"/>
+
+            <!-- Шары с формулами (увеличенные) -->
+            <g class="ball-group" data-formula="Cu(OH)2" data-answer="blue"
+               tabindex="0" role="button" aria-label="Шарик с формулой Cu(OH)2">
+              <circle class="ball" cx="286" cy="158" r="42"/>
+              <text class="formula" x="286" y="158" text-anchor="middle"
+                    dominant-baseline="central">Cu(OH)₂</text>
+            </g>
+
+            <g class="ball-group" data-formula="Fe(OH)3" data-answer="brown"
+               tabindex="0" role="button" aria-label="Шарик с формулой Fe(OH)3">
+              <circle class="ball" cx="222" cy="266" r="42"/>
+              <text class="formula" x="222" y="266" text-anchor="middle"
+                    dominant-baseline="central">Fe(OH)₃</text>
+            </g>
+
+            <g class="ball-group" data-formula="Ag3PO4" data-answer="yellow"
+               tabindex="0" role="button" aria-label="Шарик с формулой Ag3PO4">
+              <circle class="ball" cx="356" cy="285" r="42"/>
+              <text class="formula" x="356" y="285" text-anchor="middle"
+                    dominant-baseline="central">Ag₃PO₄</text>
+            </g>
+
+            <g class="ball-group" data-formula="Ag3PO4" data-answer="yellow"
+               tabindex="0" role="button" aria-label="Шарик с формулой Ag3PO4">
+              <circle class="ball" cx="202" cy="386" r="42"/>
+              <text class="formula" x="202" y="386" text-anchor="middle"
+                    dominant-baseline="central">Ag₃PO₄</text>
+            </g>
+
+            <g class="ball-group" data-formula="Cu(OH)2" data-answer="blue"
+               tabindex="0" role="button" aria-label="Шарик с формулой Cu(OH)2">
+              <circle class="ball" cx="408" cy="402" r="42"/>
+              <text class="formula" x="408" y="402" text-anchor="middle"
+                    dominant-baseline="central">Cu(OH)₂</text>
+            </g>
+
+            <g class="ball-group" data-formula="Fe(OH)3" data-answer="brown"
+               tabindex="0" role="button" aria-label="Шарик с формулой Fe(OH)3">
+              <circle class="ball" cx="306" cy="438" r="42"/>
+              <text class="formula" x="306" y="438" text-anchor="middle"
+                    dominant-baseline="central">Fe(OH)₃</text>
+            </g>
+
+            <g class="ball-group" data-formula="Cu(OH)2" data-answer="blue"
+               tabindex="0" role="button" aria-label="Шарик с формулой Cu(OH)2">
+              <circle class="ball" cx="148" cy="488" r="42"/>
+              <text class="formula" x="148" y="488" text-anchor="middle"
+                    dominant-baseline="central">Cu(OH)₂</text>
+            </g>
+
+            <g class="ball-group" data-formula="Ag3PO4" data-answer="yellow"
+               tabindex="0" role="button" aria-label="Шарик с формулой Ag3PO4">
+              <circle class="ball" cx="244" cy="548" r="42"/>
+              <text class="formula" x="244" y="548" text-anchor="middle"
+                    dominant-baseline="central">Ag₃PO₄</text>
+            </g>
+
+            <g class="ball-group" data-formula="Fe(OH)3" data-answer="brown"
+               tabindex="0" role="button" aria-label="Шарик с формулой Fe(OH)3">
+              <circle class="ball" cx="412" cy="535" r="42"/>
+              <text class="formula" x="412" y="535" text-anchor="middle"
+                    dominant-baseline="central">Fe(OH)₃</text>
+            </g>
+
+            <!-- Кашпо (чёрное) -->
+            <polygon fill="#000000" points="208,702 392,702 362,760 238,760"/>
+          </g>
+        </svg>
+      </section>
+
+      <aside class="controls">
+        <h2>Палитра</h2>
+
+        <div class="palette" role="group" aria-label="Выбор цвета">
+          <button type="button" class="color-btn active" data-color="blue">
+            <span class="swatch blue"></span> Синий
+          </button>
+          <button type="button" class="color-btn" data-color="yellow">
+            <span class="swatch yellow"></span> Жёлтый
+          </button>
+          <button type="button" class="color-btn" data-color="brown">
+            <span class="swatch brown"></span> Бурый
+          </button>
+        </div>
+
+        <div class="status">
+          <div>Закрашено: <span id="progress">0</span>/9</div>
+        </div>
+
+        <div id="message" class="message">
+          Выбери цвет и кликни по шарику, чтобы закрасить его.
+        </div>
+
+        <div class="actions">
+          <button type="button" id="doneBtn" class="primary">Готово</button>
+          <button type="button" id="reset">Сбросить</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const colorMap = {
+        blue: "#2F80ED",
+        yellow: "#F2C94C",
+        brown: "#8B4513"
+      };
+
+      const colorNames = {
+        blue: "синий",
+        yellow: "жёлтый",
+        brown: "бурый"
+      };
+
+      const groups = Array.from(document.querySelectorAll(".ball-group"));
+      const colorButtons = Array.from(document.querySelectorAll(".color-btn"));
+      const progressEl = document.getElementById("progress");
+      const messageEl = document.getElementById("message");
+      const resetBtn = document.getElementById("reset");
+      const doneBtn = document.getElementById("doneBtn");
+      const resultDigit = document.getElementById("resultDigit");
+
+      const total = groups.length;
+      let selectedColor = "blue";
+      let resultShown = false;
+
+      function setMessage(text, type) {
+        messageEl.textContent = text;
+        messageEl.className = "message";
+        if (type) messageEl.classList.add(type);
+      }
+
+      function updateProgress() {
+        const colored = groups.filter(g => g.classList.contains("colored")).length;
+        progressEl.textContent = String(colored);
+      }
+
+      function selectColor(color) {
+        selectedColor = color;
+        colorButtons.forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.color === color);
+        });
+      }
+
+      function paintBall(group, color) {
+        const circle = group.querySelector(".ball");
+        const text = group.querySelector(".formula");
+
+        circle.style.fill = colorMap[color];
+        text.style.fill = (color === "yellow") ? "#222222" : "#ffffff";
+
+        group.classList.add("colored");
+        group.dataset.currentColor = color;
+        updateProgress();
+      }
+
+      function handleBall(group) {
+        if (resultShown) return;
+
+        paintBall(group, selectedColor);
+        setMessage(
+          "Шарик закрашен " + colorNames[selectedColor] + " цветом. " +
+          "Можно выбрать другой цвет и продолжить.",
+          ""
+        );
+      }
+
+      function resetAll() {
+        groups.forEach(group => {
+          const circle = group.querySelector(".ball");
+          const text = group.querySelector(".formula");
+
+          circle.style.fill = "#ffffff";
+          text.style.fill = "#000000";
+          group.classList.remove("colored");
+          delete group.dataset.currentColor;
+        });
+
+        resultShown = false;
+        resultDigit.classList.remove("show");
+        resultDigit.textContent = "";
+
+        updateProgress();
+        selectColor("blue");
+        setMessage("Ёлка сброшена. Выбери цвет и раскрась шарики заново.", "");
+      }
+
+      groups.forEach(group => {
+        group.addEventListener("click", () => handleBall(group));
+        group.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            handleBall(group);
+          }
+        });
+      });
+
+      colorButtons.forEach(btn => {
+        btn.addEventListener("click", () => selectColor(btn.dataset.color));
+      });
+
+      doneBtn.addEventListener("click", () => {
+        if (resultShown) return;
+
+        const uncolored = groups.filter(g => !g.classList.contains("colored"));
+        if (uncolored.length > 0) {
+          setMessage(
+            "Сначала закрась все шарики. Осталось: " + uncolored.length + ".",
+            "error"
+          );
+          return;
+        }
+
+        const wrong = groups.filter(
+          g => g.dataset.currentColor !== g.dataset.answer
+        );
+
+        if (wrong.length === 0) {
+          resultShown = true;
+          resultDigit.textContent = "3";
+          resultDigit.classList.add("show");
+          setMessage("Все шары закрашены верно! Ёлка наряжена.", "success");
+        } else {
+          const ok = confirm(
+            "Есть ошибки: " + wrong.length +
+            " шарик(ов) закрашены неверно.\nРаскрасить ёлку ещё раз?"
+          );
+          if (ok) {
+            resetAll();
+          } else {
+            setMessage(
+              "Есть ошибки. Исправьте цвета и нажмите «Готово» снова.",
+              "error"
+            );
+          }
+        }
+      });
+
+      resetBtn.addEventListener("click", resetAll);
+
+      // Начальное состояние
+      updateProgress();
+      selectColor("blue");
+    })();
+  </script>
+</body>
+</html>
